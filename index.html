@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>가희의 테트리스 - Miku Edition</title>
+    <style>
+        :root {
+            --miku-main: #39c5bb;    /* Miku Mint */
+            --miku-dark: #2c3e50;    /* Miku Outfit Black */
+            --miku-accent: #ff0033;  /* Miku Tie Red */
+            --miku-sub: #e0f7fa;     /* Soft Mint */
+            --leek-green: #4caf50;   /* Leek Green */
+            --bg-color: #0d1117;     /* Dark Background */
+            --panel-color: #161b22;
+            --text-color: #f0f6fc;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            background-image: 
+                radial-gradient(circle at 10% 10%, rgba(57, 197, 187, 0.2) 0%, transparent 50%),
+                radial-gradient(circle at 90% 90%, rgba(255, 0, 51, 0.1) 0%, transparent 50%);
+            color: var(--text-color);
+            font-family: 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            overflow: hidden;
+            touch-action: none;
+        }
+
+        /* Miku silhouette decoration */
+        body::before {
+            content: "";
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 300px;
+            height: 300px;
+            background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath fill='%2339c5bb' fill-opacity='0.05' d='M50 10 L60 40 L90 40 L65 60 L75 90 L50 70 L25 90 L35 60 L10 40 L40 40 Z'/%3E%3C/svg%3E") no-repeat center;
+            transform: translate(-50%, -50%);
+            z-index: -1;
+        }
+
+        #game-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            max-width: 380px;
+            padding: 10px;
+        }
+
+        .title-banner {
+            font-size: 28px;
+            font-weight: 900;
+            color: var(--miku-main);
+            margin-bottom: 20px;
+            text-shadow: 0 0 15px rgba(57, 197, 187, 0.6);
+            letter-spacing: -1.5px;
+            position: relative;
+        }
+
+        .title-banner::before {
+            content: 'CV01';
+            position: absolute;
+            top: -12px;
+            right: -25px;
+            font-size: 10px;
+            color: var(--miku-accent);
+            border: 1px solid var(--miku-accent);
+            padding: 1px 4px;
+            border-radius: 3px;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            margin-bottom: 15px;
+            gap: 10px;
+        }
+
+        .stat-box {
+            flex: 1;
+            background: var(--panel-color);
+            padding: 12px;
+            border-radius: 15px;
+            border-bottom: 3px solid var(--miku-main);
+            text-align: center;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+        }
+
+        .stat-label {
+            font-size: 11px;
+            color: var(--miku-main);
+            font-weight: 800;
+            margin-bottom: 4px;
+            letter-spacing: 1px;
+        }
+
+        .stat-value {
+            font-size: 22px;
+            font-weight: 900;
+            color: #fff;
+        }
+
+        #canvas-container {
+            position: relative;
+            background: #000;
+            border: 4px solid #333;
+            border-radius: 12px;
+            box-shadow: 0 0 40px rgba(57, 197, 187, 0.25);
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+        }
+
+        .controls {
+            margin-top: 20px;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            width: 100%;
+        }
+
+        .btn {
+            background: var(--panel-color);
+            border: 2px solid var(--miku-main);
+            border-radius: 18px;
+            color: var(--miku-main);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            height: 65px;
+            box-shadow: 0 4px 0 rgba(57, 197, 187, 0.3);
+            transition: all 0.1s;
+        }
+
+        .btn:active {
+            transform: translateY(2px);
+            box-shadow: none;
+            background: var(--miku-main);
+            color: #fff;
+        }
+
+        .btn-wide {
+            grid-column: span 3;
+            height: 50px;
+            font-size: 15px;
+            font-weight: bold;
+            border-color: var(--miku-accent);
+            color: var(--miku-accent);
+        }
+
+        .btn-wide:active {
+            background: var(--miku-accent);
+            border-color: var(--miku-accent);
+        }
+
+        #drop-btn {
+            background: var(--miku-main);
+            color: var(--miku-dark);
+            border: none;
+            font-size: 16px;
+        }
+
+        #overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+        }
+
+        #overlay h2 {
+            margin: 0;
+            color: var(--miku-main);
+            font-size: 1.8rem;
+            text-align: center;
+            line-height: 1.4;
+        }
+
+        #restart-btn {
+            margin-top: 25px;
+            padding: 15px 35px;
+            background: var(--miku-main);
+            border: none;
+            border-radius: 50px;
+            color: var(--miku-dark);
+            font-weight: 800;
+            font-size: 18px;
+            cursor: pointer;
+            box-shadow: 0 5px 15px rgba(57, 197, 187, 0.4);
+        }
+
+        /* Leek effect notice */
+        #effect-toast {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #fff;
+            font-weight: bold;
+            text-shadow: 0 0 10px var(--miku-main);
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.5s;
+            font-size: 24px;
+            z-index: 5;
+        }
+
+        @media (max-height: 700px) {
+            #game-wrapper { transform: scale(0.8); }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-wrapper">
+        <div class="title-banner">가희의 테트리스</div>
+        
+        <div class="header">
+            <div class="stat-box">
+                <div class="stat-label">SCORE</div>
+                <div id="score" class="stat-value">0</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">LEVEL</div>
+                <div id="level" class="stat-value">1</div>
+            </div>
+        </div>
+
+        <div id="canvas-container">
+            <canvas id="tetris"></canvas>
+            <div id="effect-toast">LEEK BONUS! x2</div>
+            <div id="overlay">
+                <h2>연습이 더 필요해!<br>(´；д；`)</h2>
+                <button id="restart-btn">앙코르! (다시 시작)</button>
+            </div>
+        </div>
+
+        <div class="controls">
+            <button class="btn" id="left">←</button>
+            <button class="btn" id="rotate">↻</button>
+            <button class="btn" id="right">→</button>
+            
+            <button class="btn btn-wide" id="down-btn">SOFT DROP (↓)</button>
+            <button class="btn btn-wide" id="drop-btn">HARD DROP (Space)</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('tetris');
+        const context = canvas.getContext('2d');
+        const scoreElement = document.getElementById('score');
+        const levelElement = document.getElementById('level');
+        const overlay = document.getElementById('overlay');
+        const restartBtn = document.getElementById('restart-btn');
+        const toast = document.getElementById('effect-toast');
+
+        const COLS = 10;
+        const ROWS = 20;
+        const BLOCK_SIZE = Math.min(window.innerHeight * 0.45 / ROWS, window.innerWidth * 0.8 / COLS);
+        
+        canvas.width = COLS * BLOCK_SIZE;
+        canvas.height = ROWS * BLOCK_SIZE;
+        context.scale(BLOCK_SIZE, BLOCK_SIZE);
+
+        // Miku themed color palette
+        const COLORS = [
+            null,
+            '#00f3ff', // 1: I - Neon Cyan
+            '#39c5bb', // 2: J - Miku Mint
+            '#2cf8ff', // 3: L - Bright Aqua
+            '#00d4ff', // 4: O - Sky Blue
+            '#ff0033', // 5: S - Accent Red
+            '#e0f7fa', // 6: T - Pastel Mint
+            '#4361ee', // 7: Z - Deep Blue
+            '#ffffff'  // 8: Leek Block (White base)
+        ];
+
+        // Drawing inside the block
+        function drawBlockIcon(x, y, value) {
+            context.save();
+            context.translate(x, y);
+            
+            if (value === 8) {
+                // Draw LEEK (파) Icon
+                context.rotate(Math.PI / 4);
+                // White part
+                context.fillStyle = '#f0f0f0';
+                context.fillRect(0.3, -0.2, 0.2, 0.6);
+                // Green part
+                context.fillStyle = '#4caf50';
+                context.fillRect(0.3, 0.4, 0.2, 0.4);
+                // Highlights
+                context.fillStyle = 'rgba(255,255,255,0.5)';
+                context.fillRect(0.35, -0.1, 0.05, 0.3);
+            } else {
+                // Draw Miku Face Icon
+                context.fillStyle = 'rgba(255, 255, 255, 0.4)';
+                context.beginPath();
+                context.arc(0.35, 0.45, 0.05, 0, Math.PI * 2);
+                context.arc(0.65, 0.45, 0.05, 0, Math.PI * 2);
+                context.fill();
+                
+                context.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+                context.lineWidth = 0.03;
+                context.beginPath();
+                context.arc(0.5, 0.6, 0.1, 0.2, Math.PI - 0.2);
+                context.stroke();
+
+                context.fillStyle = 'rgba(255, 0, 51, 0.4)'; 
+                context.fillRect(0.1, 0.2, 0.15, 0.15);
+                context.fillRect(0.75, 0.2, 0.15, 0.15);
+            }
+            
+            context.restore();
+        }
+
+        function createPiece(type) {
+            // Check for Leek probability: 11.4%
+            const isLeek = Math.random() < 0.114;
+            const val = isLeek ? 8 : null;
+
+            function mapVal(matrix, defaultVal) {
+                const targetVal = val || defaultVal;
+                return matrix.map(row => row.map(cell => cell === 0 ? 0 : targetVal));
+            }
+
+            if (type === 'I') return mapVal([[0, 1, 0, 0], [0, 1, 0, 0], [0, 1, 0, 0], [0, 1, 0, 0]], 1);
+            if (type === 'L') return mapVal([[0, 3, 0], [0, 3, 0], [0, 3, 3]], 3);
+            if (type === 'J') return mapVal([[0, 2, 0], [0, 2, 0], [2, 2, 0]], 2);
+            if (type === 'O') return mapVal([[4, 4], [4, 4]], 4);
+            if (type === 'S') return mapVal([[0, 5, 5], [5, 5, 0], [0, 0, 0]], 5);
+            if (type === 'Z') return mapVal([[7, 7, 0], [0, 7, 7], [0, 0, 0]], 7);
+            if (type === 'T') return mapVal([[0, 6, 0], [6, 6, 6], [0, 0, 0]], 6);
+        }
+
+        function createArena(w, h) {
+            const matrix = [];
+            while (h--) matrix.push(new Array(w).fill(0));
+            return matrix;
+        }
+
+        function drawMatrix(matrix, offset) {
+            matrix.forEach((row, y) => {
+                row.forEach((value, x) => {
+                    if (value !== 0) {
+                        const drawX = x + offset.x;
+                        const drawY = y + offset.y;
+                        
+                        context.shadowBlur = (value === 8) ? 10 : 4;
+                        context.shadowColor = (value === 8) ? '#4caf50' : COLORS[value];
+                        
+                        context.fillStyle = (value === 8) ? '#ffffff' : COLORS[value];
+                        context.fillRect(drawX, drawY, 1, 1);
+                        
+                        if (value === 8) {
+                           context.strokeStyle = '#4caf50';
+                           context.lineWidth = 0.1;
+                           context.strokeRect(drawX, drawY, 1, 1);
+                        }
+
+                        drawBlockIcon(drawX, drawY, value);
+                        
+                        context.shadowBlur = 0;
+                        context.fillStyle = 'rgba(255,255,255,0.2)';
+                        context.fillRect(drawX + 0.05, drawY + 0.05, 0.9, 0.1);
+                        
+                        context.strokeStyle = 'rgba(0,0,0,0.3)';
+                        context.lineWidth = 0.05;
+                        context.strokeRect(drawX, drawY, 1, 1);
+                    }
+                });
+            });
+        }
+
+        function draw() {
+            context.fillStyle = '#000';
+            context.fillRect(0, 0, canvas.width, canvas.height);
+
+            context.strokeStyle = 'rgba(57, 197, 187, 0.1)';
+            context.lineWidth = 0.02;
+            for(let i=0; i<=COLS; i++) {
+                context.beginPath(); context.moveTo(i, 0); context.lineTo(i, ROWS); context.stroke();
+            }
+            for(let i=0; i<=ROWS; i++) {
+                context.beginPath(); context.moveTo(0, i); context.lineTo(COLS, i); context.stroke();
+            }
+
+            drawMatrix(arena, {x: 0, y: 0});
+            drawMatrix(player.matrix, player.pos);
+        }
+
+        function merge(arena, player) {
+            player.matrix.forEach((row, y) => {
+                row.forEach((value, x) => {
+                    if (value !== 0) arena[y + player.pos.y][x + player.pos.x] = value;
+                });
+            });
+        }
+
+        function rotate(matrix, dir) {
+            for (let y = 0; y < matrix.length; ++y) {
+                for (let x = 0; x < y; ++x) {
+                    [matrix[x][y], matrix[y][x]] = [matrix[y][x], matrix[x][y]];
+                }
+            }
+            if (dir > 0) matrix.forEach(row => row.reverse());
+            else matrix.reverse();
+        }
+
+        function collide(arena, player) {
+            const [m, o] = [player.matrix, player.pos];
+            for (let y = 0; y < m.length; ++y) {
+                for (let x = 0; x < m[y].length; ++x) {
+                    if (m[y][x] !== 0 && (arena[y + o.y] && arena[y + o.y][x + o.x]) !== 0) return true;
+                }
+            }
+            return false;
+        }
+
+        function arenaSweep() {
+            let clearedRows = 0;
+            let containsLeek = false;
+
+            outer: for (let y = arena.length - 1; y > 0; --y) {
+                for (let x = 0; x < arena[y].length; ++x) {
+                    if (arena[y][x] === 0) continue outer;
+                    if (arena[y][x] === 8) containsLeek = true;
+                }
+                const row = arena.splice(y, 1)[0].fill(0);
+                arena.unshift(row);
+                ++y;
+                clearedRows++;
+            }
+            
+            if (clearedRows > 0) {
+                let multiplier = containsLeek ? 2 : 1;
+                player.score += clearedRows * 10 * player.level * multiplier;
+                player.lines += clearedRows;
+                
+                if (containsLeek) {
+                    showLeekBonus();
+                }
+
+                if (player.lines >= player.level * 2) {
+                    player.level++;
+                }
+                updateStats();
+            }
+        }
+
+        function showLeekBonus() {
+            toast.style.opacity = '1';
+            setTimeout(() => { toast.style.opacity = '0'; }, 1000);
+        }
+
+        function playerDrop() {
+            player.pos.y++;
+            if (collide(arena, player)) {
+                player.pos.y--;
+                merge(arena, player);
+                playerReset();
+                arenaSweep();
+            }
+            dropCounter = 0;
+        }
+
+        function playerMove(dir) {
+            player.pos.x += dir;
+            if (collide(arena, player)) player.pos.x -= dir;
+        }
+
+        function playerRotate(dir) {
+            const pos = player.pos.x;
+            let offset = 1;
+            rotate(player.matrix, dir);
+            while (collide(arena, player)) {
+                player.pos.x += offset;
+                offset = -(offset + (offset > 0 ? 1 : -1));
+                if (offset > player.matrix[0].length) {
+                    rotate(player.matrix, -dir);
+                    player.pos.x = pos;
+                    return;
+                }
+            }
+        }
+
+        function playerReset() {
+            const pieces = 'ILJOTSZ';
+            player.matrix = createPiece(pieces[pieces.length * Math.random() | 0]);
+            player.pos.y = 0;
+            player.pos.x = (arena[0].length / 2 | 0) - (player.matrix[0].length / 2 | 0);
+            if (collide(arena, player)) gameOver();
+        }
+
+        function updateStats() {
+            scoreElement.innerText = player.score;
+            levelElement.innerText = player.level;
+            dropInterval = Math.max(100, 1000 - (player.level - 1) * 150);
+        }
+
+        function gameOver() {
+            isGameOver = true;
+            overlay.style.display = 'flex';
+        }
+
+        function restartGame() {
+            arena.forEach(row => row.fill(0));
+            player.score = 0;
+            player.level = 1;
+            player.lines = 0;
+            isGameOver = false;
+            overlay.style.display = 'none';
+            playerReset();
+            updateStats();
+            requestAnimationFrame(update);
+        }
+
+        let dropCounter = 0;
+        let dropInterval = 1000;
+        let lastTime = 0;
+        let isGameOver = false;
+
+        function update(time = 0) {
+            if (isGameOver) return;
+            const deltaTime = time - lastTime;
+            lastTime = time;
+            dropCounter += deltaTime;
+            if (dropCounter > dropInterval) playerDrop();
+            draw();
+            requestAnimationFrame(update);
+        }
+
+        const arena = createArena(10, 20);
+        const player = { 
+            pos: {x: 0, y: 0}, 
+            matrix: null, 
+            score: 0, 
+            level: 1, 
+            lines: 0 
+        };
+
+        document.getElementById('left').addEventListener('click', () => playerMove(-1));
+        document.getElementById('right').addEventListener('click', () => playerMove(1));
+        document.getElementById('rotate').addEventListener('click', () => playerRotate(1));
+        document.getElementById('down-btn').addEventListener('click', () => playerDrop());
+        document.getElementById('drop-btn').addEventListener('click', () => {
+            while (!collide(arena, player)) player.pos.y++;
+            player.pos.y--;
+            playerDrop();
+        });
+
+        restartBtn.addEventListener('click', restartGame);
+
+        document.addEventListener('keydown', event => {
+            if (isGameOver) return;
+            if (event.keyCode === 37) playerMove(-1);
+            else if (event.keyCode === 39) playerMove(1);
+            else if (event.keyCode === 40) playerDrop();
+            else if (event.keyCode === 38) playerRotate(1);
+            else if (event.keyCode === 32) {
+                while (!collide(arena, player)) player.pos.y++;
+                player.pos.y--;
+                playerDrop();
+            }
+        });
+
+        playerReset();
+        updateStats();
+        update();
+    </script>
+</body>
+</html>
